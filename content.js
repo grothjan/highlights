@@ -159,6 +159,16 @@ function initMarker() {
     return b;
   }
 
+  function copyBtn(getText) {
+    const b = el('button', '', 'Copy');
+    b.addEventListener('click', () => {
+      copyText(getText().replace(/\s+/g, ' ').trim());
+      b.textContent = 'Copied';
+      setTimeout(() => (b.textContent = 'Copy'), 1200);
+    });
+    return b;
+  }
+
   function showSelectionPopup(range) {
     const rect = range.getBoundingClientRect();
     showPopup(
@@ -172,13 +182,16 @@ function initMarker() {
               dismissPopup();
               return;
             }
-            wrapRange(sel.getRangeAt(0), name);
+            paintRange(sel.getRangeAt(0), name);
             pushRecent(name);
             dismissPopup();
           },
           recent[0]
         );
-        row.appendChild(cancelBtn());
+        row.append(
+          copyBtn(() => popupAnchor?.toString() ?? ''),
+          cancelBtn()
+        );
       },
       range,
       true
@@ -206,7 +219,15 @@ function initMarker() {
           refreshPanel();
           dismissPopup();
         });
-        row.append(remove, cancelBtn());
+        row.append(
+          copyBtn(() =>
+            sameGroup(mark)
+              .map((m) => m.textContent)
+              .join('')
+          ),
+          remove,
+          cancelBtn()
+        );
       },
       mark,
       false
@@ -245,7 +266,8 @@ function initMarker() {
   }
 
   function marksIntersecting(range) {
-    const hits = [...document.querySelectorAll('mark.' + MARK)].filter((m) => {
+    // Direct hits only — carving must not expand to untouched segments.
+    return [...document.querySelectorAll('mark.' + MARK)].filter((m) => {
       try {
         if (!range.intersectsNode(m)) return false;
         const r = document.createRange();
@@ -259,36 +281,128 @@ function initMarker() {
         return false;
       }
     });
-    // Touching one segment touches the whole logical highlight.
-    const ids = new Set(hits.map((m) => m.dataset.mkid).filter(Boolean));
-    if (!ids.size) return hits;
-    return [...document.querySelectorAll('mark.' + MARK)].filter((m) =>
-      ids.has(m.dataset.mkid)
-    );
+  }
+
+  // ---------- derived highlight identity (ADR 0002) ----------
+
+  const INLINE_DISPLAY = /^(inline|ruby|contents|none$)/;
+
+  function isBreakingElement(el) {
+    if (el.tagName === 'BR' || el.tagName === 'HR') return true;
+    try {
+      return !INLINE_DISPLAY.test(getComputedStyle(el).display);
+    } catch {
+      return false;
+    }
+  }
+
+  function betweenRange(a, b) {
+    const r = document.createRange();
+    r.setStartAfter(a);
+    r.setEndBefore(b);
+    return r;
+  }
+
+  function blockBoundaryBetween(r, a, b) {
+    const c = r.commonAncestorContainer;
+    const root = c.nodeType === Node.ELEMENT_NODE ? c : c.parentNode;
+    if (!root) return false;
+    const it = document.createNodeIterator(root, NodeFilter.SHOW_ELEMENT);
+    let el;
+    while ((el = it.nextNode())) {
+      if (el.dataset?.marker) continue;
+      // Ancestors of both marks are not separators — a shared <p> is not a
+      // boundary; two different <p>s are (each contains only one side).
+      if (el.contains(a) && el.contains(b)) continue;
+      let hit = false;
+      try {
+        hit = r.intersectsNode(el);
+      } catch {
+        /* detached */
+      }
+      if (hit && isBreakingElement(el)) return true;
+    }
+    return false;
+  }
+
+  // Two marks consecutive in document order form one highlight iff same
+  // color, no unhighlighted text between them, and either no block
+  // boundary between them or both sides were painted in one act (mkid).
+  function connected(a, b) {
+    if (a.dataset.color !== b.dataset.color) return false;
+    const r = betweenRange(a, b);
+    if (r.toString() !== '') return false;
+    if (!blockBoundaryBetween(r, a, b)) return true;
+    return !!a.dataset.mkid && a.dataset.mkid === b.dataset.mkid;
   }
 
   function sameGroup(mark) {
-    const id = mark.dataset.mkid;
-    if (!id) return [mark];
-    return [...document.querySelectorAll('mark.' + MARK)].filter(
-      (m) => m.dataset.mkid === id
-    );
+    const all = [...document.querySelectorAll('mark.' + MARK)];
+    const i = all.indexOf(mark);
+    if (i < 0) return [mark];
+    let lo = i;
+    let hi = i;
+    while (lo > 0 && connected(all[lo - 1], all[lo])) lo--;
+    while (hi < all.length - 1 && connected(all[hi], all[hi + 1])) hi++;
+    return all.slice(lo, hi + 1);
   }
 
   function groupedMarks() {
     const groups = [];
+    let prev = null;
     for (const m of document.querySelectorAll('mark.' + MARK)) {
       const last = groups[groups.length - 1];
-      if (last && last.id && last.id === m.dataset.mkid) last.marks.push(m);
-      else groups.push({ id: m.dataset.mkid, marks: [m] });
+      if (last && connected(prev, m)) last.marks.push(m);
+      else groups.push({ marks: [m] });
+      prev = m;
     }
     return groups;
   }
 
-  function wrapRange(range, colorName) {
-    for (const m of marksIntersecting(range)) unwrapMark(m);
-    const id = String(++opId);
+  // ---------- painting ----------
 
+  function clampRangeToMark(range, m) {
+    const r = document.createRange();
+    r.selectNodeContents(m);
+    if (r.compareBoundaryPoints(Range.START_TO_START, range) < 0)
+      r.setStart(range.startContainer, range.startOffset);
+    if (r.compareBoundaryPoints(Range.END_TO_END, range) > 0)
+      r.setEnd(range.endContainer, range.endOffset);
+    return r;
+  }
+
+  // Splits the overlapped middle out of m: fringes keep color and mkid,
+  // the middle becomes a mark in colorName (mkid assigned later). When the
+  // overlap starts at the mark's own start, m itself is repurposed as the
+  // middle piece so no node carrying a range boundary is ever detached.
+  function carveMark(m, range, colorName) {
+    m.normalize();
+    const t = m.firstChild;
+    if (!t || t.nodeType !== Node.TEXT_NODE || t !== m.lastChild) return null;
+    const r = clampRangeToMark(range, m);
+    if (r.collapsed) return null;
+    const s = r.startContainer === t ? r.startOffset : 0;
+    const e = r.endContainer === t ? r.endOffset : t.length;
+    if (s >= e) return null;
+    const mid = t.splitText(s);
+    const rest = mid.splitText(e - s);
+    if (rest.length) {
+      const tail = m.cloneNode(false);
+      tail.appendChild(rest);
+      m.parentNode.insertBefore(tail, m.nextSibling);
+    }
+    if (s === 0) {
+      colorMark(m, colorName);
+      return m;
+    }
+    const midMark = makeMark(colorName, '');
+    midMark.appendChild(mid);
+    m.parentNode.insertBefore(midMark, m.nextSibling);
+    return midMark;
+  }
+
+  function wrapTextNodes(range, colorName) {
+    const created = [];
     let root =
       range.commonAncestorContainer.nodeType === Node.TEXT_NODE
         ? range.commonAncestorContainer.parentNode
@@ -306,7 +420,7 @@ function initMarker() {
     }
 
     for (const node of nodes) {
-      if (node.closest && node.closest('mark.' + MARK)) continue;
+      if (node.parentNode?.closest?.('mark.' + MARK)) continue;
       const r = document.createRange();
       r.selectNodeContents(node);
       if (r.compareBoundaryPoints(Range.START_TO_START, range) < 0)
@@ -318,9 +432,34 @@ function initMarker() {
       const e = r.endOffset;
       const mid = node.splitText(s);
       mid.splitText(e - s);
-      const m = makeMark(colorName, id);
+      const m = makeMark(colorName, '');
       mid.parentNode.insertBefore(m, mid);
       m.appendChild(mid);
+      created.push(m);
+    }
+    return created;
+  }
+
+  // The painted run adopts the mkid of the first same-colored mark the
+  // selection overlapped — that is what keeps it connected to that marking
+  // across a block boundary ("both sides selected in one act"). Mere
+  // adjacency is not enough: two markings painted in separate acts meet at
+  // a boundary and must stay separate.
+  function paintRange(range, colorName) {
+    const painted = [];
+    let adoptId = null;
+    for (const m of marksIntersecting(range)) {
+      if (m.dataset.color === colorName) {
+        if (adoptId === null) adoptId = m.dataset.mkid || null;
+        continue;
+      }
+      const mid = carveMark(m, range, colorName);
+      if (mid) painted.push(mid);
+    }
+    painted.push(...wrapTextNodes(range, colorName));
+    if (painted.length) {
+      const id = adoptId ?? String(++opId);
+      for (const m of painted) m.dataset.mkid = id;
     }
     window.getSelection()?.removeAllRanges();
     refreshPanel();
@@ -410,6 +549,10 @@ function initMarker() {
             .trim()
       )
       .join('\n');
+    copyText(text);
+  }
+
+  function copyText(text) {
     if (!text) return;
     if (navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(text).catch(() => legacyCopy(text));
@@ -446,11 +589,14 @@ function initMarker() {
   function onClick(e) {
     if (e.target.dataset?.marker) return;
     const mark = e.target.closest?.('mark.' + MARK);
-    if (mark) {
-      e.preventDefault();
-      e.stopPropagation();
-      showMarkPopup(mark);
-    }
+    if (!mark) return;
+    // A click ending a drag inside a mark must not swap the selection
+    // popup for the mark popup — the user is selecting, not clicking.
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount && !sel.isCollapsed) return;
+    e.preventDefault();
+    e.stopPropagation();
+    showMarkPopup(mark);
   }
 
   function onMouseDown(e) {
@@ -525,9 +671,11 @@ function initMarker() {
   activate();
 
   window.__mk = {
-    wrapRange,
+    paintRange,
     unwrapMark,
     marksIntersecting,
+    connected,
+    sameGroup,
     activate,
     deactivate,
     openPanel,

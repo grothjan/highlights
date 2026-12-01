@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Highlight-Szenarien</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    max-width: 860px; margin: 2rem auto; padding: 0 1.2rem; color: #26262b;
+    line-height: 1.55; }
+  h1 { font-size: 1.35rem; margin-bottom: .2rem; }
+  h2 { font-size: 1.05rem; margin: 2.6rem 0 .4rem; padding-bottom: .3rem;
+    border-bottom: 1px solid #d9d9de; }
+  .sub { color: #666; font-size: .9rem; margin-bottom: 1.5rem; }
+  .legend { border: 1px solid #d9d9de; border-radius: 8px; padding: .7rem 1rem;
+    font-size: .88rem; background: #fafafa; }
+  .legend div { margin: .15rem 0; }
+  .scenario { margin: 1.4rem 0 2.2rem; }
+  .title { font-weight: 600; margin-bottom: .15rem; }
+  .desc { font-size: .9rem; color: #555; margin-bottom: .7rem; }
+  .flow { display: flex; align-items: flex-start; gap: .9rem; flex-wrap: wrap; }
+  .state { display: flex; flex-direction: column; gap: .45rem; }
+  .caption { font-size: .72rem; color: #888; text-transform: uppercase;
+    letter-spacing: .04em; }
+  .doc { border: 1px solid #d9d9de; border-radius: 8px; padding: .65rem .9rem;
+    background: #fff; font-size: .92rem; line-height: 1.8; max-width: 340px; }
+  .doc p { margin: 0; }
+  .doc p + p { margin-top: .55rem; padding-top: .55rem;
+    border-top: 1px solid #ececef; }
+  mark { padding: 0 1px; border-radius: 2px; color: #1a1a1a; }
+  .lemon { background: #ffe066; } .blue { background: #74c0fc; }
+  .rose { background: #faa2c1; } .mint { background: #8ce99a; }
+  .peach { background: #ffc078; } .lilac { background: #d0bfff; }
+  .sel { outline: 2px dashed #3d8bfd; outline-offset: 1px; border-radius: 2px; }
+  .arrow { align-self: center; text-align: center; color: #666;
+    font-size: .82rem; display: flex; flex-direction: column; align-items: center;
+    gap: .3rem; }
+  .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%;
+    border: 1px solid rgba(0,0,0,.25); vertical-align: -1px; }
+  .panel { border: 1px solid #d9d9de; border-radius: 8px; font-size: .8rem;
+    min-width: 170px; background: #fff; overflow: hidden; }
+  .panel .hd { font-weight: 600; padding: .3rem .6rem; font-size: .72rem;
+    border-bottom: 1px solid #ececef; color: #666;
+    text-transform: uppercase; letter-spacing: .04em; }
+  .panel .item { padding: .32rem .6rem; display: flex; gap: .45rem;
+    align-items: baseline; }
+  .panel .item + .item { border-top: 1px solid #ececef; }
+  .panel .q { color: #333; }
+  .note { font-size: .82rem; color: #777; margin-top: .45rem; }
+</style>
+</head>
+<body>
+
+<h1>Szenarien: Verhalten der Markierungen</h1>
+<div class="sub">Jedes Szenario: Zustand vorher (mit Auswahl) → gewählte Aktion → Zustand nachher. Das Kästchen „Panel" zeigt, was die Erweiterung als separate Einträge führen würde — also was jeweils <em>eine</em> Markierung ist.</div>
+
+<div class="legend">
+  <div><span class="sel">gestrichelter Rahmen</span> = deine Maus-Auswahl</div>
+  <div><mark class="lemon">farbiger Hintergrund</mark> = Markierung (lemon, blue, rose, mint)</div>
+  <div>die horizontale Linie zwischen zwei Textblöcken = Absatzgrenze</div>
+</div>
+
+<h2>A · Malen und Abschneiden</h2>
+
+<div class="scenario">
+  <div class="title">1 · Auswahl liegt komplett innerhalb einer Markierung, andere Farbe</div>
+  <div class="desc">Der gemeldete Bug. Neu: die Markierung wird an den Rändern der Auswahl abgeschnitten, die Mitte wird ein eigener Eintrag — vorne und hinten bleibt erhalten.</div>
+  <div class="flow">
+    <div class="state">
+      <div class="doc"><p>Ein <mark class="lemon">vollständig markierter <span class="sel">Teil davon</span> hier</mark> im Text.</p></div>
+      <div class="caption">vorher</div>
+    </div>
+    <div class="arrow"><span class="dot" style="background:#faa2c1"></span>rose wählen</div>
+    <div class="state">
+      <div class="doc"><p>Ein <mark class="lemon">vollständig markierter </mark><mark class="rose">Teil davon</mark><mark class="lemon"> hier</mark> im Text.</p></div>
+      <div class="caption">nachher</div>
+    </div>
+    <div class="panel">
+      <div class="hd">Panel</div>
+      <div class="item"><span class="dot" style="background:#ffe066"></span><span class="q">vollständig markierter</span></div>
+      <div class="item"><span class="dot" style="background:#faa2c1"></span><span class="q">Teil davon</span></div>
+      <div class="item"><span class="dot" style="background:#ffe066"></span><span class="q">hier</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="scenario">
+  <div class="title">2 · Auswahl ragt nur zur Hälfte in eine Markierung</div>
+  <div class="desc">Gleiche Regel: was die Auswahl überdeckt, wird neu eingefärbt; was sie nicht überdeckt, bleibt unverändert.</div>
+  <div class="flow">
+    <div class="state">
+      <div class="doc"><p>Davor <span class="sel">mit Auswahl <mark class="lemon">bis hier</mark></span><mark class="lemon"> Rest</mark> danach.</p></div>
+      <div class="caption">vorher</div>
+    </div>
+    <div class="arrow"><span class="dot" style="background:#74c0fc"></span>blue wählen</div>
+    <div class="state">
+      <div class="doc"><p>Davor <mark class="blue">mit Auswahl bis hier</mark><mark class="lemon"> Rest</mark> danach.</p></div>
+      <div class="caption">nachher</div>
+    </div>
+    <div class="panel">
+      <div class="hd">Panel</div>
+      <div class="item"><span class="dot" style="background:#74c0fc"></span><span class="q">mit Auswahl bis hier</span></div>
+      <div class="item"><span class="dot" style="background:#ffe066"></span><span class="q">Rest</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="scenario">
+  <div class="title">3 · Auswahl überdeckt zwei verschiedenfarbige Markierungen</div>
+  <div class="desc">Alles Überdeckte wird zu einer neuen, zusammenhängenden Markierung — auch der unmarkierte Text dazwischen. Die nicht überdeckten Reste bleiben bestehen.</div>
+  <div class="flow">
+    <div class="state">
+      <div class="doc"><p><mark class="lemon">Alpha <span class="sel">Omega</span></mark><span class="sel"> zwischen </span><mark class="blue"><span class="sel">Beta Gamma</span> Delta</mark> Ende.</p></div>
+      <div class="caption">vorher</div>
+    </div>
+    <div class="arrow"><span class="dot" style="background:#8ce99a"></span>mint wählen</div>
+    <div class="state">
+      <div class="doc"><p><mark class="lemon">Alpha </mark><mark class="mint">Omega zwischen Beta Gamma</mark><mark class="blue"> Delta</mark> Ende.</p></div>
+      <div class="caption">nachher</div>
+    </div>
+    <div class="panel">
+      <div class="hd">Panel</div>
+      <div class="item"><span class="dot" style="background:#ffe066"></span><span class="q">Alpha</span></div>
+      <div class="item"><span class="dot" style="background:#8ce99a"></span><span class="q">Omega zwischen Beta Gamma</span></div>
+      <div class="item"><span class="dot" style="background:#74c0fc"></span><span class="q">Delta</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="scenario">
+  <div class="title">4 · Auswahl innerhalb einer Markierung, gleiche Farbe</div>
+  <div class="desc">Es passiert exakt nichts. Kein Abschneiden, kein neuer Eintrag.</div>
+  <div class="flow">
+    <div class="state">
+      <div class="doc"><p>Ein <mark class="lemon">markierter <span class="sel">Teil</span> Text</mark> hier.</p></div>
+      <div class="caption">vorher</div>
+    </div>
+    <div class="arrow"><span class="dot" style="background:#ffe066"></span>lemon wählen</div>
+    <div class="state">
+      <div class="doc"><p>Ein <mark class="lemon">markierter Teil Text</mark> hier.</p></div>
+      <div class="caption">nachher — unverändert</div>
+    </div>
+    <div class="panel">
+      <div class="hd">Panel</div>
+      <div class="item"><span class="dot" style="background:#ffe066"></span><span class="q">markierter Teil Text</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="scenario">
+  <div class="title">5 · Markierung verlängern (gleiche Farbe, Auswahl ragt hinaus)</div>
+  <div class="desc">Der neue Teil wächst an die bestehende Markierung an — direkt anschließend und gleichfarbig heißt: dieselbe Markierung.</div>
+  <div class="flow">
+    <div class="state">
+      <div class="doc"><p>Ein <mark class="lemon">markierter <span class="sel">Text</span></span><span class="sel"> und mehr</span> danach.</p></div>
+      <div class="caption">vorher</div>
+    </div>
+    <div class="arrow"><span class="dot" style="background:#ffe066"></span>lemon wählen</div>
+    <div class="state">
+      <div class="doc"><p>Ein <mark class="lemon">markierter Text und mehr</mark> danach.</p></div>
+      <div class="caption">nachher</div>
+    </div>
+    <div class="panel">
+      <div class="hd">Panel</div>
+      <div class="item"><span class="dot" style="background:#ffe066"></span><span class="q">markierter Text und mehr</span></div>
+    </div>
+  </div>
+</div>
+
+<h2>B · Was zusammengehört</h2>
+
+<div class="scenario">
+  <div class="title">6 · Loch mit der alten Farbe zurückmalen</div>
+  <div class="desc">Aus Szenario 1 entstanden drei Einträge. Wer das Loch wieder lemon malt, fügt alles wieder zu einer Markierung zusammen — es liegt keine Absatzgrenze dazwischen.</div>
+  <div class="flow">
+    <div class="state">
+      <div class="doc"><p>Ein <mark class="lemon">vollständig markierter </mark><span class="sel"><mark class="rose">Teil davon</mark></span><mark class="lemon"> hier</mark> im Text.</p></div>
+      <div class="caption">vorher</div>
+    </div>
+    <div class="arrow"><span class="dot" style="background:#ffe066"></span>lemon wählen</div>
+    <div class="state">
+      <div class="doc"><p>Ein <mark class="lemon">vollständig markierter Teil davon hier</mark> im Text.</p></div>
+      <div class="caption">nachher</div>
+    </div>
+    <div class="panel">
+      <div class="hd">Panel</div>
+      <div class="item"><span class="dot" style="background:#ffe066"></span><span class="q">vollständig markierter Teil davon hier</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="scenario">
+  <div class="title">7 · Umfärben per Klick verschmilzt mit gleichfarbigem Nachbarn</div>
+  <div class="desc">Zwei Markierungen liegen direkt nebeneinander. Wird eine davon auf die Farbe der anderen umgefärbt, sind sie ab dann eine einzige Markierung.</div>
+  <div class="flow">
+    <div class="state">
+      <div class="doc"><p>Das <mark class="lemon">eine Stück</mark><mark class="rose">das andere</mark> im Text.</p></div>
+      <div class="caption">vorher — Klick auf „eine Stück"</div>
+    </div>
+    <div class="arrow"><span class="dot" style="background:#faa2c1"></span>auf rose umfärben</div>
+    <div class="state">
+      <div class="doc"><p>Das <mark class="rose">eine Stückdas andere</mark> im Text.</p></div>
+      <div class="caption">nachher</div>
+    </div>
+    <div class="panel">
+      <div class="hd">Panel</div>
+      <div class="item"><span class="dot" style="background:#faa2c1"></span><span class="q">eine Stückdas andere</span></div>
+    </div>
+  </div>
+</div>
+
+<h2>C · Absatzgrenzen</h2>
+
+<div class="scenario">
+  <div class="title">8 · In einem Zug über eine Absatzgrenze gemalt</div>
+  <div class="desc">Eine einzige Auswahl, die über den Absatz hinweg geht, ergibt eine dauerhaft verbundene Markierung. Klick darauf (Umfärben, Entfernen, Kopieren) wirkt später auf beide Absätze gemeinsam.</div>
+  <div class="flow">
+    <div class="state">
+      <div class="doc">
+        <p>Text bis zum Ende des <span class="sel">ersten Absatzes.</span></p>
+        <p><span class="sel">Anfang des zweiten</span> und weiter.</p>
+      </div>
+      <div class="caption">vorher — eine Auswahl</div>
+    </div>
+    <div class="arrow"><span class="dot" style="background:#ffe066"></span>lemon wählen</div>
+    <div class="state">
+      <div class="doc">
+        <p>Text bis zum Ende des <mark class="lemon">ersten Absatzes.</mark></p>
+        <p><mark class="lemon">Anfang des zweiten</mark> und weiter.</p>
+      </div>
+      <div class="caption">nachher</div>
+    </div>
+    <div class="panel">
+      <div class="hd">Panel</div>
+      <div class="item"><span class="dot" style="background:#ffe066"></span><span class="q">ersten Absatzes. Anfang des zweiten</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="scenario">
+  <div class="title">9 · In zwei getrennten Aktionen gemalt — treffen an der Absatzgrenze zusammen</div>
+  <div class="desc">Das Ende des ersten Absatzes wurde früher markiert. Jetzt wird der Anfang des zweiten gemalt. Sie berühren sich an der Grenze, bleiben aber zwei getrennte Markierungen.</div>
+  <div class="flow">
+    <div class="state">
+      <div class="doc">
+        <p>Text bis zum <mark class="lemon">Ende des ersten.</mark></p>
+        <p><span class="sel">Anfang des zweiten</span> und weiter.</p>
+      </div>
+      <div class="caption">vorher — zweite Aktion</div>
+    </div>
+    <div class="arrow"><span class="dot" style="background:#ffe066"></span>lemon wählen</div>
+    <div class="state">
+      <div class="doc">
+        <p>Text bis zum <mark class="lemon">Ende des ersten.</mark></p>
+        <p><mark class="lemon">Anfang des zweiten</mark> und weiter.</p>
+      </div>
+      <div class="caption">nachher — optisch fast wie Szenario 8</div>
+    </div>
+    <div class="panel">
+      <div class="hd">Panel</div>
+      <div class="item"><span class="dot" style="background:#ffe066"></span><span class="q">Ende des ersten.</span></div>
+      <div class="item"><span class="dot" style="background:#ffe066"></span><span class="q">Anfang des zweiten</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="scenario">
+  <div class="title">10 · Nachträgliches Verbinden gibt es nicht</div>
+  <div class="desc">Ausgangslage wie in Szenario 9: zwei getrennt entstandene gleichfarbige Markierungen. Nochmaliges Auswählen beider und erneutes lemon-Malen ändert nichts — sie bleiben getrennt.</div>
+  <div class="flow">
+    <div class="state">
+      <div class="doc">
+        <p>Text bis zum <span class="sel"><mark class="lemon">Ende des ersten.</mark></span></p>
+        <p><span class="sel"><mark class="lemon">Anfang des zweiten</mark></span> und weiter.</p>
+      </div>
+      <div class="caption">vorher</div>
+    </div>
+    <div class="arrow"><span class="dot" style="background:#ffe066"></span>lemon wählen</div>
+    <div class="state">
+      <div class="doc">
+        <p>Text bis zum <mark class="lemon">Ende des ersten.</mark></p>
+        <p><mark class="lemon">Anfang des zweiten</mark> und weiter.</p>
+      </div>
+      <div class="caption">nachher — unverändert, zwei Einträge</div>
+    </div>
+    <div class="panel">
+      <div class="hd">Panel</div>
+      <div class="item"><span class="dot" style="background:#ffe066"></span><span class="q">Ende des ersten.</span></div>
+      <div class="item"><span class="dot" style="background:#ffe066"></span><span class="q">Anfang des zweiten</span></div>
+    </div>
+  </div>
+  <div class="note">Verbinden geht nur, indem man eine Seite löscht und in einem Zug über die Grenze hinweg neu malt (wie Szenario 8).</div>
+</div>
+
+<div class="scenario">
+  <div class="title">11 · Loch in einer absatzübergreifenden Markierung</div>
+  <div class="desc">Ausgangslage wie Szenario 8: eine über den Absatz verbundene Markierung. Wird mitten im ersten Absatz ein Loch geschnitten, zerfällt sie in zwei: das Stück vor dem Loch steht allein — das Stück nach dem Loch bleibt mit dem zweiten Absatz verbunden, denn diese Verbindung wurde nie durchtrennt.</div>
+  <div class="flow">
+    <div class="state">
+      <div class="doc">
+        <p>Text bis zum <mark class="lemon">Ende <span class="sel">des</span> ersten.</mark></p>
+        <p><mark class="lemon">Anfang des zweiten</mark> und weiter.</p>
+      </div>
+      <div class="caption">vorher</div>
+    </div>
+    <div class="arrow"><span class="dot" style="background:#faa2c1"></span>rose wählen</div>
+    <div class="state">
+      <div class="doc">
+        <p>Text bis zum <mark class="lemon">Ende </mark><mark class="rose">des</mark><mark class="lemon"> ersten.</mark></p>
+        <p><mark class="lemon">Anfang des zweiten</mark> und weiter.</p>
+      </div>
+      <div class="caption">nachher</div>
+    </div>
+    <div class="panel">
+      <div class="hd">Panel</div>
+      <div class="item"><span class="dot" style="background:#ffe066"></span><span class="q">Ende</span></div>
+      <div class="item"><span class="dot" style="background:#faa2c1"></span><span class="q">des</span></div>
+      <div class="item"><span class="dot" style="background:#ffe066"></span><span class="q">ersten. Anfang des zweiten</span></div>
+    </div>
+  </div>
+</div>
+
+<h2>Zusammengefasst in einem Satz</h2>
+<p style="font-size:.92rem">Eine Markierung ist eine maximal zusammenhängende gleichfarbige Fläche; getrennt wird sie durch unmarkierten Text und durch Absatzgrenzen — es sei denn, beide Seiten der Grenze wurden in ein und demselben Malvorgang bemalt.</p>
+
+</body>
+</html>
