@@ -14,7 +14,7 @@ live only in the tab you're reading.
   switch off.
 - **Select to mark** — selecting text opens a small popup: your two
   most-recent colors as circles, a `···` circle for the full pastel palette,
-  and `Cancel`.
+  `Copy` for the quote text, and `Cancel`.
 - **Click a highlight** — same popup, plus `Remove`. Picking another swatch
   recolors the highlight.
 - **Review your notes** — the page's context menu gets a `Highlights` entry
@@ -38,7 +38,7 @@ live only in the tab you're reading.
 1. Click the **toolbar icon** on the page you want to annotate.
 2. **Select text** → click a color circle to highlight, or the `···` circle
    for the full palette.
-3. **Click a highlight** to change its color or `Remove` it.
+3. **Click a highlight** to change its color, `Copy` its text, or `Remove` it.
 4. **Right-click the page** → `Highlights` to open the notes panel.
 5. When done, `Copy all`, paste into your notes app, then `Clear all`.
 
